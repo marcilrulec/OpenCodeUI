@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core'
 import { useEffect } from 'react'
 import { isIos } from '../utils/tauri'
 
@@ -31,15 +32,17 @@ function isKeyboardEditableElement(element: Element | null): boolean {
  * 跟踪视口高度，处理移动端键盘弹出时的布局适配。
  *
  * - Tauri Android: 原生 setPadding 让 WebView 自动 resize，直接用 window.innerHeight
+ * - Tauri iOS: 用原生 WKWebView 高度，键盘遮挡交给 WebKit 滚动处理
  * - Browser/PWA: 通过 visualViewport 计算键盘遮挡区域
  */
 export function useViewportHeight() {
   useEffect(() => {
     const root = document.documentElement
     const isTauriApp = root.classList.contains('tauri-app')
+    const isTauriIos = root.classList.contains('tauri-ios')
 
-    if (isTauriApp) {
-      // Tauri: 原生层已处理键盘 resize，只需跟踪 innerHeight
+    if (isTauriApp && !isTauriIos) {
+      // Android 的 WebView 会随键盘 resize，桌面端也直接跟踪 innerHeight。
       const updateAppHeight = () => {
         root.style.setProperty('--app-height', `${window.innerHeight}px`)
       }
@@ -47,7 +50,7 @@ export function useViewportHeight() {
       window.addEventListener('resize', updateAppHeight)
       return () => window.removeEventListener('resize', updateAppHeight)
     }
-    // Browser/PWA: 用 visualViewport 检测键盘。
+    // iOS Tauri 和 Browser/PWA 用 visualViewport 检测键盘。
     //
     // 陷阱：iOS PWA standalone 下 window.innerHeight 包含 home indicator 区域，
     // 而 visualViewport.height 不包含。没键盘时两者差值 ≈ safe-area-inset-bottom（~34px），
@@ -88,7 +91,7 @@ export function useViewportHeight() {
     // 反而会和浏览器自己的收缩打架（实测安卓跳动退步）。
     const isIosDevice = isIos()
 
-    // 把 --app-height 钉到可信高度（px），实时跟随。
+    // iOS Tauri 使用原生容器高度。浏览器和 PWA 没有原生接口，沿用下面的视口策略。
     //
     // 真机数据（iPhone 16 Pro / iOS 26）最终结论：
     // - standalone 的窗口**永远全屏**，坏的是 WebKit 上报的视口度量——
@@ -104,6 +107,8 @@ export function useViewportHeight() {
     // - 键盘收起、无焦点：standalone 钉 screen.height，浏览器钉 innerHeight。
     // - 非 iOS 不进入键盘会话：高度 live 跟随，浏览器原生 resize 行为已正确。
     let keyboardOpen = false
+    let nativeHeight: number | undefined
+    let nativeHeightRequest = 0
     const hasKeyboardFocus = () => isKeyboardEditableElement(document.activeElement)
 
     const syncLayoutMode = () => {
@@ -117,19 +122,33 @@ export function useViewportHeight() {
           // jsdom 等无滚动实现的环境
         }
       }
-      const useScreenHeight = (isStandalone || session) && window.screen.height > 0
-      const height = useScreenHeight ? window.screen.height : window.innerHeight
+      const useScreenHeight = !isTauriIos && (isStandalone || session) && window.screen.height > 0
+      const height = nativeHeight ?? (useScreenHeight ? window.screen.height : window.innerHeight)
       root.style.setProperty('--app-height', `${Math.round(height)}px`)
+    }
+
+    const updateNativeHeight = async () => {
+      const request = ++nativeHeightRequest
+      try {
+        // WKWebView 的实际尺寸不会受 WebKit 首屏或键盘状态的视口估算影响。
+        const height = await invoke<number>('ios_webview_height')
+        if (request === nativeHeightRequest && Number.isFinite(height) && height > 0) {
+          nativeHeight = height
+          syncLayoutMode()
+        }
+      } catch {
+        // 原生尺寸暂不可用时，继续使用现有的视口高度。
+      }
     }
 
     const updateViewport = () => {
       const viewport = window.visualViewport
-      if (!viewport) return
-      const rawInset = window.innerHeight - viewport.height - viewport.offsetTop
-      // 减掉 safe-area phantom，再用阈值区分键盘与 iOS Safari 底部工具栏。
-      // 真实软键盘通常远高于 100px，工具栏/phantom 误差一般低于这个值。
-      // inset 只用于判定键盘是否弹起，不参与布局。
-      keyboardOpen = rawInset - safeAreaBottomPx >= KEYBOARD_INSET_THRESHOLD
+      if (viewport) {
+        const rawInset = window.innerHeight - viewport.height - viewport.offsetTop
+        // 减掉 safe-area phantom，再用阈值区分键盘与 iOS Safari 底部工具栏。
+        // inset 只用于判定键盘是否弹起，不参与布局。
+        keyboardOpen = rawInset - safeAreaBottomPx >= KEYBOARD_INSET_THRESHOLD
+      }
       syncLayoutMode()
     }
 
@@ -152,9 +171,11 @@ export function useViewportHeight() {
     const handleWindowResize = () => {
       measureSafeAreaBottom()
       updateViewport()
+      if (isTauriIos) void updateNativeHeight()
     }
 
     updateViewport()
+    if (isTauriIos) void updateNativeHeight()
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', updateViewport)
       window.visualViewport.addEventListener('scroll', updateViewport)
@@ -165,6 +186,7 @@ export function useViewportHeight() {
     document.addEventListener('focusout', syncAfterFocusSettles)
     document.addEventListener('visibilitychange', syncAfterFocusSettles)
     return () => {
+      nativeHeightRequest += 1
       clearKeyboardSettleTimers()
       if (window.visualViewport) {
         window.visualViewport.removeEventListener('resize', updateViewport)

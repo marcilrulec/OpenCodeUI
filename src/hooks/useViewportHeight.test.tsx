@@ -1,6 +1,9 @@
+import { invoke } from '@tauri-apps/api/core'
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useViewportHeight } from './useViewportHeight'
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 
 type VisualViewportMock = EventTarget & {
   height: number
@@ -65,6 +68,7 @@ describe('useViewportHeight', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.restoreAllMocks()
+    vi.mocked(invoke).mockReset()
     // jsdom 移除 DOM 不一定清 activeElement，显式 blur 避免焦点泄漏到下个用例
     ;(document.activeElement as HTMLElement | null)?.blur?.()
     document.body.replaceChildren()
@@ -125,6 +129,43 @@ describe('useViewportHeight', () => {
 
     expect(document.documentElement.classList.contains('keyboard-session')).toBe(false)
     expect(document.documentElement.style.getPropertyValue('--app-height')).toBe('800px')
+  })
+
+  it('uses the native iPhone WebView height when the initial layout viewport is too short', async () => {
+    mockIosDevice()
+    document.documentElement.classList.add('tauri-app', 'tauri-ios')
+    installVisualViewportMock({ innerHeight: 812, viewportHeight: 812 })
+    vi.mocked(invoke).mockResolvedValue(874)
+
+    await act(async () => {
+      renderHook(() => useViewportHeight())
+    })
+
+    expect(invoke).toHaveBeenCalledWith('ios_webview_height')
+    expect(document.documentElement.style.getPropertyValue('--app-height')).toBe('874px')
+    expect(document.documentElement.classList.contains('keyboard-session')).toBe(false)
+  })
+
+  it('refreshes the native iOS WebView height after resize and keeps it while the keyboard is visible', async () => {
+    mockIosDevice()
+    document.documentElement.classList.add('tauri-app', 'tauri-ios')
+    const viewport = installVisualViewportMock({ innerHeight: 812, viewportHeight: 500 })
+    vi.mocked(invoke).mockResolvedValueOnce(874).mockResolvedValueOnce(402)
+
+    await act(async () => {
+      renderHook(() => useViewportHeight())
+    })
+    expect(document.documentElement.style.getPropertyValue('--app-height')).toBe('874px')
+    expect(document.documentElement.classList.contains('keyboard-session')).toBe(true)
+
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 370 })
+    Object.defineProperty(viewport, 'height', { configurable: true, value: 370 })
+    await act(async () => {
+      window.dispatchEvent(new Event('resize'))
+    })
+
+    expect(document.documentElement.style.getPropertyValue('--app-height')).toBe('402px')
+    expect(document.documentElement.classList.contains('keyboard-session')).toBe(false)
   })
 
   it('pins --app-height to screen.height while the keyboard is open (metrics are untrustworthy during the IME)', () => {

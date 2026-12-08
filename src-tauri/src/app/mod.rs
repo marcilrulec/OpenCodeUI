@@ -202,6 +202,14 @@ fn create_main_window(app: &tauri::AppHandle) -> Result<tauri::WebviewWindow, ta
     tauri::WebviewWindowBuilder::from_config(app, &config)?.build()
 }
 
+#[cfg(target_os = "ios")]
+#[tauri::command]
+async fn ios_webview_height(webview: tauri::Webview) -> tauri::Result<f64> {
+    let size = webview.size()?;
+    let scale_factor = webview.window().scale_factor()?;
+    Ok(size.to_logical::<f64>(scale_factor).height)
+}
+
 #[cfg(desktop)]
 fn create_hidden_content_window(
     app: &tauri::AppHandle,
@@ -531,6 +539,8 @@ pub fn run() {
     // Mobile: 注册 bridge commands
     #[cfg(mobile)]
     let builder = builder.invoke_handler(tauri::generate_handler![
+        #[cfg(target_os = "ios")]
+        ios_webview_height,
         commands::bridge::bridge_connect,
         commands::bridge::bridge_send,
         commands::bridge::bridge_disconnect,
