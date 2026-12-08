@@ -32,7 +32,7 @@ function isKeyboardEditableElement(element: Element | null): boolean {
  * 跟踪视口高度，处理移动端键盘弹出时的布局适配。
  *
  * - Tauri Android: 原生 setPadding 让 WebView 自动 resize，直接用 window.innerHeight
- * - Tauri iOS: 用原生 WKWebView 高度，键盘遮挡交给 WebKit 滚动处理
+ * - Tauri iOS: 用原生窗口高度，键盘遮挡交给 WebKit 滚动处理
  * - Browser/PWA: 通过 visualViewport 计算键盘遮挡区域
  */
 export function useViewportHeight() {
@@ -130,8 +130,8 @@ export function useViewportHeight() {
     const updateNativeHeight = async () => {
       const request = ++nativeHeightRequest
       try {
-        // WKWebView 的实际尺寸不会受 WebKit 首屏或键盘状态的视口估算影响。
-        const height = await invoke<number>('ios_webview_height')
+        // 原生窗口尺寸不受 WebKit 首屏或键盘状态的视口估算影响。
+        const height = await invoke<number>('ios_window_height')
         if (request === nativeHeightRequest && Number.isFinite(height) && height > 0) {
           nativeHeight = height
           syncLayoutMode()

@@ -204,9 +204,10 @@ fn create_main_window(app: &tauri::AppHandle) -> Result<tauri::WebviewWindow, ta
 
 #[cfg(target_os = "ios")]
 #[tauri::command]
-async fn ios_webview_height(webview: tauri::Webview) -> tauri::Result<f64> {
-    let size = webview.size()?;
-    let scale_factor = webview.window().scale_factor()?;
+async fn ios_window_height(window: tauri::Window) -> tauri::Result<f64> {
+    // iOS 的 inner_size 已扣除系统安全区，页面会通过 CSS 自己处理安全区。
+    let size = window.outer_size()?;
+    let scale_factor = window.scale_factor()?;
     Ok(size.to_logical::<f64>(scale_factor).height)
 }
 
@@ -540,7 +541,7 @@ pub fn run() {
     #[cfg(mobile)]
     let builder = builder.invoke_handler(tauri::generate_handler![
         #[cfg(target_os = "ios")]
-        ios_webview_height,
+        ios_window_height,
         commands::bridge::bridge_connect,
         commands::bridge::bridge_send,
         commands::bridge::bridge_disconnect,

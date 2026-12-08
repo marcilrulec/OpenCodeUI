@@ -131,7 +131,7 @@ describe('useViewportHeight', () => {
     expect(document.documentElement.style.getPropertyValue('--app-height')).toBe('800px')
   })
 
-  it('uses the native iPhone WebView height when the initial layout viewport is too short', async () => {
+  it('uses the native iPhone window height when the initial layout viewport is too short', async () => {
     mockIosDevice()
     document.documentElement.classList.add('tauri-app', 'tauri-ios')
     installVisualViewportMock({ innerHeight: 812, viewportHeight: 812 })
@@ -141,12 +141,12 @@ describe('useViewportHeight', () => {
       renderHook(() => useViewportHeight())
     })
 
-    expect(invoke).toHaveBeenCalledWith('ios_webview_height')
+    expect(invoke).toHaveBeenCalledWith('ios_window_height')
     expect(document.documentElement.style.getPropertyValue('--app-height')).toBe('874px')
     expect(document.documentElement.classList.contains('keyboard-session')).toBe(false)
   })
 
-  it('refreshes the native iOS WebView height after resize and keeps it while the keyboard is visible', async () => {
+  it('refreshes the native iOS window height after resize and keeps it while the keyboard is visible', async () => {
     mockIosDevice()
     document.documentElement.classList.add('tauri-app', 'tauri-ios')
     const viewport = installVisualViewportMock({ innerHeight: 812, viewportHeight: 500 })
