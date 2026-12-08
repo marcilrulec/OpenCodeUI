@@ -60,7 +60,7 @@ plist="$app/Info.plist"
 platform=$(/usr/libexec/PlistBuddy -c 'Print CFBundleSupportedPlatforms:0' "$plist")
 [[ "$platform" == iPhoneOS ]]
 executable=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$plist")
-xcrun lipo -verify_arch arm64 "$app/$executable"
+xcrun lipo "$app/$executable" -verify_arch arm64
 
 mkdir -p "$build_dir/Payload" "$PWD/dist/ipa"
 ditto "$app" "$build_dir/Payload/OpenCodeUI.app"
