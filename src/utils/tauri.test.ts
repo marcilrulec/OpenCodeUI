@@ -1,5 +1,5 @@
-import { describe, expect, it, afterEach } from 'vitest'
-import { isTauri, isTauriMobile, extToMime } from './tauri'
+import { describe, expect, it, afterEach, vi } from 'vitest'
+import { extToMime, getDesktopPlatform, isTauri, isTauriMobile } from './tauri'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 需要动态修改 window 属性做测试
 const win = window as any
@@ -22,6 +22,7 @@ describe('isTauri', () => {
 describe('isTauriMobile', () => {
   afterEach(() => {
     delete win.__TAURI_INTERNALS__
+    vi.restoreAllMocks()
   })
 
   it('returns false when not in Tauri environment', () => {
@@ -32,6 +33,26 @@ describe('isTauriMobile', () => {
     win.__TAURI_INTERNALS__ = {}
     // jsdom 默认 userAgent 不含移动端标识
     expect(isTauriMobile()).toBe(false)
+  })
+
+  it('routes iPhone WebViews to the mobile app', () => {
+    win.__TAURI_INTERNALS__ = {}
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)')
+    expect(isTauriMobile()).toBe(true)
+    expect(getDesktopPlatform()).toBe('other')
+  })
+
+  it('routes iPad WebViews with a desktop user agent to the mobile app', () => {
+    win.__TAURI_INTERNALS__ = {}
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)')
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
+    const touchPoints = Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: 5 })
+    try {
+      expect(isTauriMobile()).toBe(true)
+      expect(getDesktopPlatform()).toBe('other')
+    } finally {
+      Reflect.deleteProperty(touchPoints, 'maxTouchPoints')
+    }
   })
 })
 

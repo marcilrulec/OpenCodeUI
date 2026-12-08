@@ -1,14 +1,17 @@
+#[cfg(desktop)]
 pub mod backdrop;
+#[cfg(desktop)]
 pub mod backdrop_dxgi;
 pub mod bridge;
+#[cfg(desktop)]
 pub mod window_backdrop;
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 pub mod opencode;
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 pub mod service;
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 pub mod utils;
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 pub mod upload;
 #[cfg(target_os = "windows")]
 pub mod wsl_types;

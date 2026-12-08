@@ -91,9 +91,8 @@ body,
   }
 }
 
-/* Safe-area padding 应用在 #root 上：浏览器、PWA、Tauri 共用同一份 env()。
- * 非 PWA 浏览器场景下 env() 自然返回 0，不会产生副作用；Tauri 走原生 setPadding，
- * 由下方 .tauri-app #root 显式重置为 0，避免与原生层叠加产生双倍 padding。
+/* Safe-area padding 应用在 #root 上，浏览器、PWA 和 iOS Tauri 共用 env()。
+ * Android Tauri 由原生层和页面组件处理 inset。
  * 不在这里加 padding-bottom——贴底组件 (InputBox / BottomPanel / SidebarFooter)
  * 自己读取 var(--safe-area-inset-bottom) 处理底边距，避免和键盘 inset 冲突。 */
 #root {
@@ -112,11 +111,14 @@ body,
   }
 }
 
-/* Tauri 原生 app：MainActivity.kt 只处理底部键盘/导航栏，顶部由 Web surface 自己绘制。
- * 用更高优先级 (.tauri-app + #root) 显式 padding:0 覆盖上面的 #root 规则，
- * 防止 CSS env() 与原生 setPadding 双重叠加。 */
-.tauri-app #root {
+/* Android 由 MainActivity.kt 处理键盘/导航栏。Tauri 的顶部由页面标题栏处理，
+ * iOS 横屏时根元素保留两侧的安全区。 */
+.tauri-app:not(.tauri-ios) #root {
   padding: 0;
+}
+
+.tauri-ios #root {
+  padding-top: 0;
 }
 
 .tauri-app {

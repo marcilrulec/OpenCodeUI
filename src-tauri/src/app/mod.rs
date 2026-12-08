@@ -4,12 +4,15 @@
 // ============================================
 mod bridge;
 mod commands;
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 mod dir_state;
+#[cfg(desktop)]
 mod service;
 
 use bridge::BridgeState;
+#[cfg(desktop)]
 use serde::{Deserialize, Serialize};
+#[cfg(desktop)]
 use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::Manager;
 
@@ -17,14 +20,14 @@ use tauri::Manager;
 use tauri_plugin_decorum::WebviewWindowExt;
 
 // Desktop-only imports for service management
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 use dir_state::OpenDirectoryState;
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 use std::sync::Arc;
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 use tauri::Emitter;
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct SavedWindowState {
     width: u32,
@@ -36,20 +39,20 @@ struct SavedWindowState {
     fullscreen: bool,
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 fn window_state_path(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
     let dir = app.path().app_config_dir().ok()?;
     Some(dir.join("window-state.json"))
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 fn load_window_state(app: &tauri::AppHandle) -> Option<SavedWindowState> {
     let path = window_state_path(app)?;
     let data = std::fs::read_to_string(path).ok()?;
     serde_json::from_str(&data).ok()
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 fn save_window_state(window: &tauri::Window) {
     if window.label() != "main" {
         return;
@@ -122,7 +125,7 @@ fn save_window_state(window: &tauri::Window) {
     }
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 fn restore_window_state(window: &tauri::WebviewWindow) {
     let app = window.app_handle();
     let Some(state) = load_window_state(app) else {
@@ -148,7 +151,7 @@ fn restore_window_state(window: &tauri::WebviewWindow) {
 }
 
 /// 从命令行参数中提取目录路径
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 fn extract_directory_from_args(args: &[String]) -> Option<String> {
     for arg in args.iter().skip(1) {
         if arg.starts_with('-') {
@@ -161,7 +164,7 @@ fn extract_directory_from_args(args: &[String]) -> Option<String> {
     None
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 fn create_main_window(app: &tauri::AppHandle) -> Result<tauri::WebviewWindow, tauri::Error> {
     if let Some(window) = app.get_webview_window("main") {
         return Ok(window);
@@ -181,7 +184,7 @@ fn create_main_window(app: &tauri::AppHandle) -> Result<tauri::WebviewWindow, ta
         .build()
 }
 
-#[cfg(target_os = "android")]
+#[cfg(mobile)]
 fn create_main_window(app: &tauri::AppHandle) -> Result<tauri::WebviewWindow, tauri::Error> {
     if let Some(window) = app.get_webview_window("main") {
         return Ok(window);
@@ -199,7 +202,7 @@ fn create_main_window(app: &tauri::AppHandle) -> Result<tauri::WebviewWindow, ta
     tauri::WebviewWindowBuilder::from_config(app, &config)?.build()
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 fn create_hidden_content_window(
     app: &tauri::AppHandle,
     label: &str,
@@ -238,7 +241,7 @@ fn fullscreen_state() -> &'static std::sync::Mutex<std::collections::HashMap<Str
     STATE.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 fn finish_desktop_window_setup(window: &tauri::WebviewWindow) {
     #[cfg(windows)]
     let _ = window.set_decorations(false);
@@ -248,7 +251,7 @@ fn finish_desktop_window_setup(window: &tauri::WebviewWindow) {
     reposition_traffic_lights(window);
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 pub(crate) fn mark_window_ready<R: tauri::Runtime>(
     window: &tauri::Window<R>,
 ) -> Result<(), tauri::Error> {
@@ -259,7 +262,7 @@ pub(crate) fn mark_window_ready<R: tauri::Runtime>(
 }
 
 /// 创建新窗口，可选地关联一个目录（多窗口支持）
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 pub(crate) fn create_new_window(app: &tauri::AppHandle, directory: Option<String>) {
     static WIN_COUNTER: AtomicU64 = AtomicU64::new(1);
     let label = format!("win-{}", WIN_COUNTER.fetch_add(1, Ordering::SeqCst));
@@ -287,7 +290,7 @@ pub(crate) fn create_new_window(app: &tauri::AppHandle, directory: Option<String
     }
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 fn configure_desktop_window_builder<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
     window_builder: tauri::WebviewWindowBuilder<'a, R, M>,
 ) -> tauri::WebviewWindowBuilder<'a, R, M> {
@@ -313,11 +316,11 @@ fn configure_desktop_window_builder<'a, R: tauri::Runtime, M: tauri::Manager<R>>
 pub fn run() {
     let builder = tauri::Builder::default().manage(BridgeState::default());
 
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_decorum::init());
 
     // Desktop: 注册 OpenDirectoryState + single-instance 插件（需在 setup 之前）
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     let builder =
         builder
             .manage(OpenDirectoryState::default())
@@ -342,7 +345,7 @@ pub fn run() {
                     .build(),
             )?;
 
-            #[cfg(not(target_os = "android"))]
+            #[cfg(desktop)]
             {
                 let main_window = create_main_window(&app.handle())?;
                 finish_desktop_window_setup(&main_window);
@@ -352,13 +355,13 @@ pub fn run() {
                 main_window.open_devtools();
             }
 
-            #[cfg(target_os = "android")]
+            #[cfg(mobile)]
             {
                 let _main_window = create_main_window(&app.handle())?;
             }
 
             // Desktop: 解析 CLI 参数，存入 pending state
-            #[cfg(not(target_os = "android"))]
+            #[cfg(desktop)]
             {
                 let args: Vec<String> = std::env::args().collect();
                 if let Some(dir) = extract_directory_from_args(&args) {
@@ -387,7 +390,7 @@ pub fn run() {
         });
 
     // Desktop: 注册 service management commands + 窗口关闭拦截
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     let builder = builder
         .manage(service::ServiceState::default())
         .on_window_event(|window, event| {
@@ -525,8 +528,8 @@ pub fn run() {
             commands::wsl_commands::install_wsl_opencode,
         ]);
 
-    // Android: 注册 bridge commands
-    #[cfg(target_os = "android")]
+    // Mobile: 注册 bridge commands
+    #[cfg(mobile)]
     let builder = builder.invoke_handler(tauri::generate_handler![
         commands::bridge::bridge_connect,
         commands::bridge::bridge_send,

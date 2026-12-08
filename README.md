@@ -374,6 +374,16 @@ npm run tauri build
 > xattr -d com.apple.quarantine /Applications/OpenCode.app
 > ```
 
+## iPhone 自签构建
+
+在已启用 GitHub Actions 的仓库中，推送到 `ios-ipa` 分支会启动 **Build unsigned iOS IPA**。
+工作流进入默认分支后，也可以在 Actions 中手动运行。
+构建完成后，下载名为 `OpenCodeUI-iOS-unsigned` 的 Artifact 并解压，再将里面的 `.ipa` 导入手机上的自签工具。
+
+也可以在安装了 Xcode、Homebrew、Node.js 和 Rust 的 Mac 上执行 `npm ci` 和 `bash scripts/build-ios-ipa.sh`。产物位于 `dist/ipa/`。
+
+iOS 版需要 iOS 16.4 或更新版本，并通过「设置 → 服务器」连接手机能访问的 OpenCode 服务。
+
 ## 项目结构
 
 ```

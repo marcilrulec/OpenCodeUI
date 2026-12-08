@@ -16,7 +16,7 @@ import { wslStore } from './store/wslStore'
 import { reconnectSSE, reconnectServerSSE } from './api/events'
 import { getSDKClientAsync, invalidateSDKClient } from './api/sdk'
 import { resetPathModeCache } from './utils/directoryUtils'
-import { isTauri, isTauriMobile } from './utils/tauri'
+import { isIos, isTauri, isTauriMobile } from './utils/tauri'
 import { apiErrorHandler, globalErrorHandler } from './utils/errorHandling'
 import { applyLocalServiceUrl } from './utils/localServiceUrl'
 
@@ -125,6 +125,7 @@ function configureNativeShell() {
 
   // 添加 CSS class 用于 safe-area 适配
   document.documentElement.classList.add('tauri-app')
+  document.documentElement.classList.toggle('tauri-ios', isIos())
 
   // 确保 viewport meta 包含 viewport-fit=cover（用于状态栏沉浸式）
   const viewportMeta = document.querySelector('meta[name="viewport"]')

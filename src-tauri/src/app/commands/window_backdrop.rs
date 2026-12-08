@@ -185,7 +185,7 @@ fn parse_hex_color(value: &str) -> (u8, u8, u8) {
 }
 
 /// 切换窗口背景模式，返回系统材质是否真的挂上（只有 `native` 有意义）。
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 #[tauri::command]
 pub fn set_window_backdrop(
     window: tauri::WebviewWindow,

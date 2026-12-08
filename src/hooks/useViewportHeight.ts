@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { isIos } from '../utils/tauri'
 
 const KEYBOARD_INSET_THRESHOLD = 100
 const KEYBOARD_SETTLE_DELAYS_MS = [0, 80, 180, 360, 700]
@@ -85,9 +86,7 @@ export function useViewportHeight() {
     // Android Chrome 的 interactive-widget=resizes-content 会真实收缩视口且
     // 度量准确，live innerHeight 就是正确行为——钉 screen.height + 放开滚动
     // 反而会和浏览器自己的收缩打架（实测安卓跳动退步）。
-    const isIos =
-      /iPad|iPhone|iPod/i.test(window.navigator.userAgent) ||
-      (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1)
+    const isIosDevice = isIos()
 
     // 把 --app-height 钉到可信高度（px），实时跟随。
     //
@@ -108,7 +107,7 @@ export function useViewportHeight() {
     const hasKeyboardFocus = () => isKeyboardEditableElement(document.activeElement)
 
     const syncLayoutMode = () => {
-      const session = isIos && (keyboardOpen || hasKeyboardFocus())
+      const session = isIosDevice && (keyboardOpen || hasKeyboardFocus())
       root.classList.toggle('keyboard-session', session)
       if (!session) {
         // 会话结束：文档可能被原生 reveal 滚动过，先复位再钉回常规高度
